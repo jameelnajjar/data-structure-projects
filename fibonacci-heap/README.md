@@ -1,98 +1,155 @@
-# Fibonacci Heap — Project 2 (2024a)
+# Fibonacci Heap — High-Level Design
 
-Tel Aviv University · Data Structures · Semester A תשפ"ה  
-Due date on the original assignment: **29 January 2025**
+Tel Aviv University · Data Structures · Practical exercise 2  
+Authors: **Muhammad Khamaisee** (214636672) and **Jameel Najjar** (213727837)  
+Date: 29 January 2025
 
-This folder is the contents of `proj2_2024a`: the official assignment PDF and the Java 21 skeleton. [`FibonacciHeap.java`](FibonacciHeap.java) is still the **course starter file** (method bodies are placeholders). The original Word copy of the spec was omitted because it is a 4.3 MB duplicate of the PDF; the assignment is transcribed below.
+This document is a human-readable transcription of the original Hebrew report (`original-report.pdf`). Source: [`FibonacciHeap.java`](FibonacciHeap.java).
 
-Original PDF: [`original-assignment.pdf`](original-assignment.pdf).
+## Overview
 
-## What this project is
+A **Fibonacci heap** over positive integer keys. Each item has a `key` (natural number, not necessarily unique) and an `info` string. Roots and siblings sit in circular doubly-linked lists. Rank is the number of children. The mark bit drives cascading cuts.
 
-Implement a **Fibonacci heap** over positive integer keys, matching the lecture definition. Each item has:
-
-- `key` — a natural number (keys are **not** required to be unique)
-- `info` — a string payload
-
-Heap order and all operations consider keys only. Implementation language: **Java 21**, in a single file, based on the skeleton.
-
-## Required API
-
-| Operation | Description |
-| --- | --- |
-| `insert(k, info)` | Insert key `k` with info; return the new `HeapNode`. |
-| `findMin()` | Return the node with the minimum key, or `null` if empty. |
-| `deleteMin()` | Remove the minimum item (no return value). |
-| `decreaseKey(x, d)` | Subtract natural `d` from `x.key` (`0 < d < x.key`) and restore heap order. |
-| `delete(x)` | Delete node `x`. |
-| `totalLinks()` | Total number of links performed (two same-rank trees joined). |
-| `totalCuts()` | Total number of cuts (a node detached from its parent). Cuts happen both when a parent is deleted and during `decreaseKey`. |
-| `meld(heap2)` | Meld `heap2` into this heap. After the call, `heap2` is unusable. |
-| `size()` | Number of items. |
-| `numTrees()` | Number of trees in the root list. |
-
-### `HeapNode` fields (do not rename)
+## `FibonacciHeap` fields
 
 | Field | Meaning |
 | --- | --- |
-| `key` | Key stored in this node |
-| `info` | Payload |
-| `child` | Some child of this node (assignment correction 16.1: not necessarily the maximum-rank child) |
-| `next` / `prev` | Sibling links |
-| `parent` | Parent in the heap |
+| `min` | Pointer to the root with the smallest key |
+| `size` | Number of nodes |
+| `root_num` | Number of trees in the root list |
+| `links` | Total successive-link operations |
+| `cuts` | Total cuts (parent–child disconnects) |
+
+The constructor zeros `size` (other fields default to `0` / `null`). `O(1)`.
+
+Getters/setters for every field (`findMin`, `size`, `numTrees`, `totalLinks`, `totalCuts`) are `O(1)`.
+
+## Helpers
+
+**`AddToRoots(x)`** — splice `x` into the circular root list next to `min`, increment `root_num`. `O(1)`.
+
+**`RemoFroRoots(node)`** — unlink a root. If it was the only root, the heap becomes empty. If it was `min`, `min` moves to `next`. `O(1)`.
+
+**`cut(father, son)`** — detach `son` from `father`, add `son` to the roots, clear `son`'s mark. Mark `father` if it was unmarked. Returns whether cascading should continue (`father` was already marked). `O(1)` worst-case and amortized.
+
+**`maxrank()`** — walk the root list, return the largest rank. `O(#roots) = O(log n)` in the worst case after consolidation.
+
+**`UpdateMin()`** — walk the root list and return the node with the smallest key (used after removing the current min). `O(#roots)`.
+
+**`empty()`** — `root_num == 0`. `O(1)`.
+
+## Public operations
+
+### `insert(key, info)`
+
+Create a new node. If the heap is empty it becomes `min`; otherwise it is added as a new root. Update `min` if the new key is smaller. Increment `size`.
+
+- Worst case / amortized: `O(1)`
+
+### `deleteMin()`
+
+Empty / singleton: clear the heap.
+
+Otherwise:
+
+1. Count the min's children as cuts, promote every child into the root list.
+2. Find the next minimum (`UpdateMin`), unlink the old min, decrement `size`.
+3. **Consolidate**: array indexed by rank; walk the roots and `link` any two trees of equal rank (smaller key becomes parent via `addtochild`). Increment `links` for each link.
+
+- Amortized: `O(log n)` (promote children + at most `O(log n)` links)
+- Worst case: `O(n)` if the root list is long before consolidation
+
+### `decreaseKey(x, diff)`
+
+Subtract `diff` from `x.key`. If `x` is a root, only `min` may change. If heap order with the parent still holds, stop. Otherwise cascading-cut up the marked path, then update `min`.
+
+- Amortized: `O(1)`
+- Worst case: `O(n)` (a long marked chain)
+
+### `delete(x)`
+
+If `x` is `min`, call `deleteMin`. If `x` is a childless root, unlink it. Otherwise swap `key`/`info` down to a rank-0 descendant, detach that leaf, then cascading-cut from the parent. Decrement `size`. (No full consolidate when `x` is not the minimum, as required by the assignment.)
+
+- Amortized: `O(1)` (as argued in lecture for this variant)
+- Worst case: `O(n)`
+
+### `meld(heap2)`
+
+Concatenate the two circular root lists, keep the smaller `min`, add sizes and root counts. `heap2` is left unusable.
+
+- Worst case / amortized: `O(1)`
+
+## `HeapNode`
+
+| Field | Meaning |
+| --- | --- |
+| `key` / `info` | Payload |
+| `child` | Some child (circular sibling list) |
+| `next` / `prev` | Sibling links; a lone node points to itself |
+| `parent` | Parent, or `null` for a root |
 | `rank` | Number of children |
-| `mark` | Fibonacci-heap mark bit |
+| `mark` | Fibonacci-heap mark |
 
-### Implementation notes from the spec
+Constructor: rank `0`, mark `false`, `next`/`prev` = self. `O(1)`.
 
-1. For `delete(x)`, if `x` is **not** the minimum, do **not** consolidate / successive-link. There is no need to find a new minimum. This matters for the experimental part.
-2. `totalLinks` counts each time two equal-rank trees are linked.
-3. `totalCuts` counts each time a node is cut from its parent.
-4. Fill in the skeleton. You may add fields and helpers. You **must not** change existing method signatures or field names (the tester depends on them). Everything must stay in one file.
-5. No library data-structure implementations.
-6. Use the asymptotically optimal bounds (worst-case and amortized, in tight \(O\) notation, as a function of \(n\)).
-7. No `main`, no leftover prints — they break the tester.
+**`addtochild(x)`** / **`remofrochild(x)`** — insert or remove a child in the circular child list and update rank. `O(1)`.
 
-## Complexity (to document in code and in a write-up)
+## Complexity summary
 
-For every public method, state worst-case and amortized time as a function of the number of items \(n\). Constant-time methods only need a short note.
-
-Typical Fibonacci-heap bounds (lecture):
-
-| Operation | Amortized | Worst case (typical) |
+| Operation | Amortized | Worst case |
 | --- | --- | --- |
-| `insert` | \(O(1)\) | \(O(1)\) |
-| `findMin` | \(O(1)\) | \(O(1)\) |
-| `meld` | \(O(1)\) | \(O(1)\) |
-| `decreaseKey` | \(O(1)\) | \(O(n)\) |
-| `deleteMin` / `delete` | \(O(\log n)\) | \(O(n)\) |
-| `size` / `numTrees` / `totalLinks` / `totalCuts` | \(O(1)\) | \(O(1)\) |
+| insert | `O(1)` | `O(1)` |
+| findMin / size / numTrees / totalLinks / totalCuts | `O(1)` | `O(1)` |
+| meld | `O(1)` | `O(1)` |
+| decreaseKey | `O(1)` | `O(n)` |
+| deleteMin | `O(log n)` | `O(n)` |
+| delete (non-min) | `O(1)` | `O(n)` |
 
-## Experimental / theoretical part
+## Experiments
 
-Run three experiments on heap sizes \(n = 3^{i+7} - 1\) for \(i = 1,\ldots,5\). Average each measurement over **20** identical runs. Record runtime (ms), links, cuts, final heap size, and final tree count.
+Sizes \(n = 3^{i+7}-1\) for \(i = 1,\ldots,5\). Runtime is in the original units from the report (not converted).
 
-1. Insert \(1,\ldots,n\) in random order into an empty heap, then `deleteMin` once.
-2. Insert \(1,\ldots,n\) in random order, then `deleteMin` \(n/2\) times.
-3. Insert \(1,\ldots,n\) in random order, `deleteMin` once, then delete the current maximum (via a stored pointer) until \(2^5 - 1 = 31\) items remain. Keep an array of pointers: index \(i\) points to the node whose key is \(i\).
+**Experiment 1** — insert \(1..n\) in random order, then one `deleteMin`.
 
-Then:
+| i | runtime | final size | links | cuts | trees |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2038565 | 6559 | 3279 | 0 | 3280 |
+| 2 | 2955605 | 19681 | 9840 | 0 | 9841 |
+| 3 | 7090030 | 59047 | 29523 | 0 | 29524 |
+| 4 | 23416915 | 177145 | 88572 | 0 | 88573 |
+| 5 | 269083195 | 531439 | 265719 | 0 | 265720 |
 
-- Give an asymptotic runtime for each experiment as a function of \(n\).
-- Explain which measurements can change with insertion order.
-- Relate (by an equation) the number of links and cuts to the final heap size and the number of trees.
+**Experiment 2** — insert \(1..n\), then `deleteMin` \(n/2\) times.
 
-Do not submit the extra experiment-driver code.
+| i | runtime | final size | links | cuts | trees |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 5605735 | 3280 | 35926 | 32660 | 14 |
+| 2 | 13095930 | 9841 | 123400 | 113576 | 17 |
+| 3 | 53727280 | 29524 | 417055 | 387550 | 19 |
+| 4 | 206146270 | 88573 | 1391838 | 1303283 | 18 |
+| 5 | 1390568905 | 265720 | 4596483 | 4330786 | 23 |
 
-## Submission checklist (from the assignment)
+**Experiment 3** — insert \(1..n\), one `deleteMin`, then delete maxima until 31 items remain.
 
-Pairs only. Upload a zip under **one** partner's Moodle user containing:
+| i | runtime | final size | links | cuts | trees |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 3931555 | 31 | 3279 | 3278 | 30 |
+| 2 | 4513390 | 31 | 9840 | 9839 | 30 |
+| 3 | 14023720 | 31 | 29523 | 29522 | 30 |
+| 4 | 54606660 | 31 | 88572 | 88571 | 30 |
+| 5 | 223520550 | 31 | 265719 | 265718 | 30 |
 
-1. `FibonacciHeap.java`
-2. `info.txt` — IDs, names, and usernames in English
-3. External documentation PDF, including experiment results, named `FibonacciHeap_username1_username2.pdf`
+Figures and the theoretical discussion of links vs. cuts are in [`original-report.pdf`](original-report.pdf).
 
-## Current files in this folder
+## Files
 
-- [`FibonacciHeap.java`](FibonacciHeap.java) — official skeleton
-- [`original-assignment.pdf`](original-assignment.pdf) — original Hebrew spec
+- [`FibonacciHeap.java`](FibonacciHeap.java) — implementation (`package Fibonacciheap`)
+- [`info.txt`](info.txt) — submitter IDs / usernames
+- [`original-report.pdf`](original-report.pdf) — original Hebrew write-up
+- [`original-assignment.pdf`](original-assignment.pdf) — course spec (2024a)
+
+Compile:
+
+```bash
+javac fibonacci-heap/FibonacciHeap.java
+```
