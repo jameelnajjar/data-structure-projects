@@ -1,8 +1,6 @@
 # username: khamaisee
 #username2: jameelnajjar
-# id1: 214636672
 # name1: muhammad khamaisee
-# id2: 213727837
 # name2: jameel najar
 
 """A class represnting a node in an AVL tree"""

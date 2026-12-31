@@ -1,8 +1,6 @@
 /*
  * username1 : khamaisee
- * id1 : 214636672
  * username2:jameelnajjar
- * id2:213727837
  */
 
 

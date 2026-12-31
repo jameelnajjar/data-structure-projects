@@ -16,7 +16,6 @@ Original PDF reports are kept next to each project. The human-readable design no
 | | Student 1 | Student 2 |
 | --- | --- | --- |
 | Name | Muhammad Khamaisee | Jameel Najjar |
-| ID | 214636672 | 213727837 |
 | Username | Khamaisee | jameelnajjar |
 
 ## How to run

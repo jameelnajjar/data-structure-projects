@@ -1,7 +1,7 @@
 # AVL Tree — High-Level Design
 
 Tel Aviv University · Data Structures · Practical exercise 1  
-Authors: **Muhammad Khamaisee** (214636672) and **Jameel Najjar** (213727837)
+Authors: **Muhammad Khamaisee** and **Jameel Najjar**
 
 This document is a human-readable transcription of the original Hebrew design report (`original-report.pdf`). Source code: [`AVLTree.py`](AVLTree.py).
 

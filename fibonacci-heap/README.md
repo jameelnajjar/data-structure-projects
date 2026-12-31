@@ -1,7 +1,7 @@
 # Fibonacci Heap — High-Level Design
 
 Tel Aviv University · Data Structures · Practical exercise 2  
-Authors: **Muhammad Khamaisee** (214636672) and **Jameel Najjar** (213727837)  
+Authors: **Muhammad Khamaisee** and **Jameel Najjar**  
 Date: 29 January 2025
 
 This document is a human-readable transcription of the original Hebrew report (`original-report.pdf`). Source: [`FibonacciHeap.java`](FibonacciHeap.java).

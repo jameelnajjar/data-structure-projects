@@ -1,6 +1,4 @@
-id1 : 21436672
 username1 : Khamaisee
 name1 : Muhammad Khamaisee
-id2 : 213727837
 username2 : jameelnajjar
 name2 : Jameel najjar
